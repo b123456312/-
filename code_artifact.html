@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣岸拋路亞與軟絲釣點潮汐與作釣分析工具</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts Noto Sans TC & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            abyss: '#060D1A',
+            deepcard: '#0D192B',
+            surface: '#14243D',
+            ocean: '#0EA5E9',
+            tealGlow: '#14B8A6',
+            goldTide: '#F59E0B',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #060D1A;
+      color: #F1F5F9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 自訂捲軸樣式，適合深海暗色介面 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060D1A;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E3A5F;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #0EA5E9;
+    }
+    /* 隱藏原生日期選擇器圖示反白 */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85) sepia(1) saturate(3) hue-rotate(175deg);
+      cursor: pointer;
+    }
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(13, 25, 43, 0.95), rgba(10, 20, 36, 0.98));
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
+    }
+    .gold-badge {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.1));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#060D1A]/90 backdrop-blur-md border-b border-sky-900/50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-teal-400 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <!-- 釣鉤與海浪圖示 SVG -->
+          <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.5 3-1.5M3 19c2.5-2 5-2 7.5 0s5 2 7.5 0 3-1.5 3-1.5M14 4v7.5a3.5 3.5 0 01-7 0V10l2 2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-wide text-white flex items-center gap-2">
+            台灣岸拋路亞與軟絲潮汐分析
+            <span class="hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-300 border border-teal-500/30">PRO TIDE</span>
+          </h1>
+          <p class="text-xs text-slate-400">全天候潮汐流速推演・木蝦配重計算・作釣日誌</p>
+        </div>
+      </div>
+
+      <!-- 快速狀態列 -->
+      <div class="flex items-center gap-2 text-xs">
+        <div class="px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+          <span class="text-slate-300">目前釣點：</span>
+          <span id="headerSpotName" class="font-bold text-sky-300">新北草里漁港</span>
+        </div>
+        <button id="openAddSpotBtn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-white font-medium transition flex items-center gap-1.5 shadow-md shadow-sky-600/20">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>新增釣點</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全域提示訊息條 (取代 alert) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 主內容區塊 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- 區塊 1：釣點選擇器與地區篩選 -->
+    <section class="glass-panel rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-sky-400"></span>
+            釣點選擇器與地區篩選
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">切換地區或點擊釣點卡片，系統將自動連動潮差特性、流況與裝備建議</p>
+        </div>
+
+        <!-- 地區篩選膠囊按鈕 -->
+        <div id="regionFilterGroup" class="flex flex-wrap gap-1.5">
+          <button data-region="全部" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-500 text-slate-950 font-bold transition">全部地區</button>
+          <button data-region="北部" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">北部</button>
+          <button data-region="南部" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">南部</button>
+          <button data-region="東部" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">東部</button>
+          <button data-region="離島" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition">離島</button>
+          <button data-region="自訂" class="region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-teal-300 hover:bg-slate-700 transition">★ 自訂釣點</button>
+        </div>
+      </div>
+
+      <!-- 釣點卡片網格 -->
+      <div id="spotCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-4">
+        <!-- 由 JS 動態渲染釣點卡片 -->
+      </div>
+
+      <!-- 當前選定釣點詳細情報列 -->
+      <div id="selectedSpotDetail" class="mt-4 p-4 rounded-xl bg-slate-900/80 border border-sky-500/25 grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+        <!-- 由 JS 動態填充 -->
+      </div>
+    </section>
+
+    <!-- 區塊 2：潮汐與水流模擬分析面板 -->
+    <section class="glass-panel rounded-2xl p-4 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-teal-400"></span>
+            24 小時潮汐曲線與黃金作釣時段分析
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">點擊或滑動時間軸查看整點潮高、漲退潮方向、流速等級與黃金魚汛窗口</p>
+        </div>
+
+        <!-- 日期與潮型控制器 -->
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-1.5">
+            <label for="tideDateInput" class="text-xs text-slate-400">作釣日期</label>
+            <input type="date" id="tideDateInput" value="2027-01-01" class="bg-transparent text-sm font-mono text-white focus:outline-none" />
+          </div>
+
+          <div class="flex items-center gap-1 bg-slate-900/90 border border-slate-700 rounded-xl p-1">
+            <button data-tidetype="大潮" class="tide-type-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-500 text-slate-950 transition">大潮</button>
+            <button data-tidetype="中潮" class="tide-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">中潮</button>
+            <button data-tidetype="小潮" class="tide-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">小潮</button>
+            <button data-tidetype="長潮" class="tide-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition">長潮</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 黃金時段與關鍵潮位摘要卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+        <div class="gold-badge rounded-xl p-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+              滿潮前後 2 小時（黃金咬況）
+            </span>
+            <span class="text-[11px] font-mono text-amber-200/80">HIGH TIDE</span>
+          </div>
+          <div id="highTideWindows" class="mt-2 text-sm font-mono font-bold text-white space-y-1">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <div class="rounded-xl p-3.5 bg-teal-950/40 border border-teal-500/35">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-teal-300 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+              乾潮反漲前後 1.5 小時（流溝啟動）
+            </span>
+            <span class="text-[11px] font-mono text-teal-200/80">LOW FLOOD</span>
+          </div>
+          <div id="lowTideWindows" class="mt-2 text-sm font-mono font-bold text-white space-y-1">
+            <!-- JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 選取時段即時數據檢視器 -->
+        <div class="rounded-xl p-3.5 bg-slate-900/90 border border-sky-500/35 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400">選定時間點狀態</span>
+            <span id="selectedHourBadge" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">06:00</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between gap-2">
+            <div>
+              <span class="text-xs text-slate-400 block">推估潮高</span>
+              <span id="selectedHourHeight" class="text-xl font-mono font-bold text-white">+145 cm</span>
+            </div>
+            <div>
+              <span class="text-xs text-slate-400 block">流向狀態</span>
+              <span id="selectedHourTrend" class="text-sm font-bold text-teal-300">漲潮中 (7分滿)</span>
+            </div>
+            <div>
+              <span class="text-xs text-slate-400 block">流速等級</span>
+              <span id="selectedHourFlow" class="text-sm font-bold text-amber-300">強流 (Lv.4)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 互動式 Canvas 潮汐圖表容器 -->
+      <div class="mt-4 relative rounded-xl bg-[#071120] border border-slate-800 p-2 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1 text-[11px] text-slate-400">
+          <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span> 潮位曲線 (cm)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500/25 border border-amber-400/60 inline-block"></span> 滿潮黃金期 (±2h)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-teal-500/20 border border-teal-400/60 inline-block"></span> 乾潮反漲期 (±1.5h)</span>
+          </div>
+          <span class="text-sky-300/80">提示：點擊或拖曳圖表查看任意時刻潮況</span>
+        </div>
+
+        <div id="tideCanvasWrapper" class="w-full h-64 sm:h-72 relative cursor-crosshair select-none">
+          <canvas id="tideChartCanvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- 快捷時間滑桿 (方便手機單手操作) -->
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center gap-3">
+          <span class="text-xs text-slate-400 shrink-0">時間軸微調：</span>
+          <input type="range" id="hourSlider" min="0" max="23" value="6" class="w-full accent-sky-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
+          <span id="sliderHourLabel" class="text-xs font-mono font-bold text-sky-300 w-12 text-right">06:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 3 & 4 雙欄配置：海況與裝備建議計算機 + 作釣紀錄本 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 區塊 3：海況與裝備建議計算機 (佔 7 欄) -->
+      <section class="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="pb-4 border-b border-slate-800">
+            <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span class="w-1.5 h-5 rounded-full bg-sky-400"></span>
+              海況與裝備建議計算機
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">輸入現場風速、風向、水色與目標魚種，即時演算木蝦／路亞配重與線組</p>
+          </div>
+
+          <!-- 海況參數輸入控制區 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <!-- 風速級數 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="flex justify-between items-center mb-2">
+                <label for="windLevelInput" class="text-xs font-bold text-slate-300">現場陣風級數 (蒲福風級)</label>
+                <span id="windLevelText" class="text-sm font-mono font-bold text-sky-300">4 級 (和風)</span>
+              </div>
+              <input type="range" id="windLevelInput" min="1" max="9" value="4" class="w-full accent-sky-400 cursor-pointer" />
+              <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+                <span>1級微風</span>
+                <span>4級和風</span>
+                <span>6級強風</span>
+                <span>9級烈風</span>
+              </div>
+            </div>
+
+            <!-- 風向相對位置 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <label class="text-xs font-bold text-slate-300 block mb-2">相對拋投風向</label>
+              <div class="grid grid-cols-3 gap-2" id="windDirGroup">
+                <button data-winddir="順風" class="winddir-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">順風拋投</button>
+                <button data-winddir="側風" class="winddir-btn py-2 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition">側風切水</button>
+                <button data-winddir="逆風" class="winddir-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">頂風硬拚</button>
+              </div>
+            </div>
+
+            <!-- 水色清濁度 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <label class="text-xs font-bold text-slate-300 block mb-2">水色與能見度</label>
+              <div class="grid grid-cols-3 gap-2" id="waterColorGroup">
+                <button data-water="清澈" class="water-btn py-2 rounded-lg text-xs font-bold bg-teal-500 text-slate-950 transition">清澈見底</button>
+                <button data-water="微濁" class="water-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">微濁帶流</button>
+                <button data-water="混濁" class="water-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">混濁泥水</button>
+              </div>
+            </div>
+
+            <!-- 目標魚種 -->
+            <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+              <label class="text-xs font-bold text-slate-300 block mb-2">鎖定目標魚種</label>
+              <select id="targetSpeciesSelect" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400">
+                <option value="軟絲/花枝">軟絲 / 花枝 (Eging 餌木)</option>
+                <option value="海鰱/鱸魚">海鰱 / 七星鱸 (岸拋擬餌)</option>
+                <option value="白帶魚">白帶魚 (夜間/晨昏天亞/汲頭鉤)</option>
+                <option value="根魚">根魚 / 石斑 (底棲軟蟲/德州釣組)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 演算結果輸出卡片 -->
+          <div id="gearRecommendationOutput" class="mt-5 space-y-3">
+            <!-- 由 JS 動態產生配置建議 -->
+          </div>
+        </div>
+
+        <!-- 安全風險提醒橫幅 -->
+        <div id="safetyAlertBox" class="mt-5 p-3.5 rounded-xl border transition-all">
+          <!-- 由 JS 動態更新風險等級 -->
+        </div>
+      </section>
+
+      <!-- 區塊 4：作釣紀錄本 (佔 5 欄) -->
+      <section class="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <span class="w-1.5 h-5 rounded-full bg-teal-400"></span>
+              作釣紀錄本
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">自動儲存於本機瀏覽器，累積個人潮汐中魚大數據</p>
+          </div>
+          <span id="logCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-800 text-sky-300 border border-slate-700">0 筆紀錄</span>
+        </div>
+
+        <!-- 新增紀錄表單 -->
+        <form id="fishingLogForm" class="mt-4 space-y-3 bg-slate-900/70 p-3.5 rounded-xl border border-slate-800">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">作釣釣點 (自動帶入)</label>
+              <input type="text" id="logSpotInput" readonly class="w-full bg-slate-950/80 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-bold text-sky-300" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">當下潮水狀態</label>
+              <input type="text" id="logTideInput" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-teal-400" placeholder="例如：大潮滿潮前1小時" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">使用擬餌 / 木蝦配置</label>
+              <input type="text" id="logLureInput" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-teal-400" placeholder="例如：3.5號金底粉背" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-400 block mb-1">魚獲成果</label>
+              <input type="text" id="logCatchInput" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-teal-400" placeholder="例如：軟絲 1.2斤 x1" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[11px] text-slate-400 block mb-1">操竿與流水筆記</label>
+            <input type="text" id="logNoteInput" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-teal-400" placeholder="例如：貼底兩抽一停，流溝邊緣接殺" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-sky-500 hover:from-teal-400 hover:to-sky-400 active:scale-[0.99] text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg shadow-teal-500/20">
+            ＋ 儲存本次作釣紀錄
+          </button>
+        </form>
+
+        <!-- 紀錄篩選列 -->
+        <div class="mt-4 flex items-center justify-between gap-2">
+          <input type="text" id="logSearchInput" placeholder="搜尋釣點、擬餌或魚種..." class="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
+          <select id="logFilterSpot" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none">
+            <option value="ALL">所有釣點</option>
+          </select>
+        </div>
+
+        <!-- 紀錄清單容器 -->
+        <div id="fishingLogsList" class="mt-3 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+          <!-- 由 JS 動態渲染作釣紀錄 -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 頁尾資訊 -->
+  <footer class="border-t border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500">
+    台灣岸拋路亞與軟絲釣點潮汐與作釣分析工具 • 潮汐曲線採諧波天文潮推算模型供作釣規劃參考，出海或踏上防波堤請務必穿戴救生衣與防滑釘鞋。
+  </footer>
+
+  <!-- 新增自訂釣點彈窗 (Modal) -->
+  <div id="addSpotModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-md rounded-2xl p-5 sm:p-6 border border-sky-500/40 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="text-base font-bold text-white">新增自訂秘密釣點</h3>
+        <button id="closeAddSpotBtn" class="text-slate-400 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="addSpotForm" class="mt-4 space-y-3.5">
+        <div>
+          <label class="text-xs text-slate-300 block mb-1">釣點名稱 *</label>
+          <input type="text" id="newSpotName" required placeholder="例如：瑞芳深澳岬角" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-300 block mb-1">所屬地區</label>
+            <select id="newSpotRegion" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+              <option value="北部">北部</option>
+              <option value="南部">南部</option>
+              <option value="東部">東部</option>
+              <option value="離島">離島</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-300 block mb-1">平均水深 (公尺)</label>
+            <input type="number" id="newSpotDepth" min="1" max="40" value="6" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-slate-300 block mb-1">海底地形特徵</label>
+            <select id="newSpotBottom" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+              <option value="礁岩砂地交界">礁岩砂地交界</option>
+              <option value="消波塊與深溝">消波塊與深溝</option>
+              <option value="純砂泥底港區">純砂泥底港區</option>
+              <option value="珊瑚礁盤陡降">珊瑚礁盤陡降</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-300 block mb-1">潮差基準偏移 (小時)</label>
+            <input type="number" step="0.5" min="-6" max="6" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-slate-300 block mb-1">主要對象魚與釣點備註</label>
+          <input type="text" id="newSpotNote" placeholder="例如：東北季風避風點，軟絲與黑鯛佳" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="cancelAddSpotBtn" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium hover:bg-slate-700">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 text-xs font-bold hover:bg-sky-400">儲存釣點</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 核心應用程式邏輯 -->
+  <script>
+    /**
+     * 台灣岸拋路亞與軟絲釣點潮汐與作釣分析工具
+     * 包含：內建釣點資料庫、天文諧波潮汐模擬引擎、海況裝備配置演算法、Canvas 互動圖表與本地紀錄本
+     */
+
+    // 1. 內建台灣 10 大熱門岸拋與軟絲釣點資料庫
+    const DEFAULT_SPOTS = [
+      {
+        id: 'caoli',
+        name: '新北草里漁港',
+        region: '北部',
+        depth: 5.5,
+        bottom: '礁岩砂地交界',
+        tideOffsetHours: 0.2,
+        tideRangeScale: 1.0,
+        mainFish: '軟絲、花枝、黑鯛',
+        feature: '北海岸經典軟絲聖地，外堤與港嘴流溝交匯，適合 3.0~3.5 號木蝦搜尋。',
+        isCustom: false
+      },
+      {
+        id: 'bitou',
+        name: '新北鼻頭港服務區',
+        region: '北部',
+        depth: 9.0,
+        bottom: '礁岩陡降與藻場',
+        tideOffsetHours: -0.3,
+        tideRangeScale: 0.95,
+        mainFish: '大物軟絲、白帶魚、煙仔虎',
+        feature: '水深流急且海藻茂密，秋冬季常有斤級以上大軟絲靠岸，需注意黑潮支流流速。',
+        isCustom: false
+      },
+      {
+        id: 'badouzi',
+        name: '基隆八斗子',
+        region: '北部',
+        depth: 8.5,
+        bottom: '消波塊與深溝',
+        tideOffsetHours: -0.1,
+        tideRangeScale: 0.9,
+        mainFish: '軟絲、白帶魚、竹梭、根魚',
+        feature: '防波堤腹地大、水深充足，夜間路亞白帶與晨昏軟絲咬況極佳。',
+        isCustom: false
+      },
+      {
+        id: 'tamsui',
+        name: '淡水河沿岸',
+        region: '北部',
+        depth: 4.0,
+        bottom: '河口砂泥與蚵棚結構',
+        tideOffsetHours: 1.1,
+        tideRangeScale: 1.35,
+        mainFish: '七星鱸、海鰱、黑鯛、紅槽',
+        feature: '受淡水河口漲退潮影響劇烈，潮差極大，反漲與退潮八分流溝掠食魚極度活躍。',
+        isCustom: false
+      },
+      {
+        id: 'anping',
+        name: '台南安平北堤',
+        region: '南部',
+        depth: 6.5,
+        bottom: '消波塊與砂泥交界',
+        tideOffsetHours: 2.4,
+        tideRangeScale: 0.85,
+        mainFish: '海鰱、金目鱸、瓜瓜、軟絲',
+        feature: '南台灣岸拋一級戰區，長堤延伸入海，水色受西南氣流影響大，適合鐵板與米諾。',
+        isCustom: false
+      },
+      {
+        id: 'cijin',
+        name: '高雄旗津第二港口',
+        region: '南部',
+        depth: 11.0,
+        bottom: '深水航道與肉粽區',
+        tideOffsetHours: 2.1,
+        tideRangeScale: 0.8,
+        mainFish: '白帶魚、海鰱、牛港鰺、軟絲',
+        feature: '商港航道深水區，水流交換頻繁，重克數岸拋鐵板與深場木蝦表現亮眼。',
+        isCustom: false
+      },
+      {
+        id: 'fengbitou',
+        name: '高雄鳳鼻頭漁港',
+        region: '南部',
+        depth: 7.0,
+        bottom: '礁盤與砂地混合',
+        tideOffsetHours: 2.0,
+        tideRangeScale: 0.8,
+        mainFish: '軟絲、花枝、石斑、瓜瓜',
+        feature: '南高雄熱門軟絲點，港外堤防視野開闊，漲潮七分滿至滿潮期間靠岸率最高。',
+        isCustom: false
+      },
+      {
+        id: 'yanpu',
+        name: '屏東鹽埔漁港',
+        region: '南部',
+        depth: 7.5,
+        bottom: '河口泥沙與消波塊',
+        tideOffsetHours: 1.8,
+        tideRangeScale: 0.78,
+        mainFish: '海鰱、竹梭、牛港鰺、白帶魚',
+        feature: '緊鄰高屏溪出海口，餌魚群聚效應強，清晨與黃昏常有大型掠食魚炸水。',
+        isCustom: false
+      },
+      {
+        id: 'fugang',
+        name: '台東富岡漁港',
+        region: '東部',
+        depth: 12.0,
+        bottom: '珊瑚礁盤陡降',
+        tideOffsetHours: -1.4,
+        tideRangeScale: 1.05,
+        mainFish: '大物軟絲、鬼頭刀、牛港鰺、煙仔虎',
+        feature: '太平洋深水岸拋場域，水質清澈見底，黑潮流速強勁，考驗木蝦控餌與配重。',
+        isCustom: false
+      },
+      {
+        id: 'magong',
+        name: '澎湖馬公港',
+        region: '離島',
+        depth: 6.5,
+        bottom: '珊瑚礁與海草床',
+        tideOffsetHours: 3.2,
+        tideRangeScale: 1.45,
+        mainFish: '澎湖大軟絲、石斑、玳瑁石斑、青嘴',
+        feature: '離島軟絲天堂，潮差大且水質極清，自然色系與金底木蝦在陽光下效果顯著。',
+        isCustom: false
+      }
+    ];
+
+    // 預設範例作釣紀錄（初次開啟時提供參考）
+    const DEFAULT_LOGS = [
+      {
+        id: 'log-init-1',
+        date: '2027-01-01',
+        spotName: '新北草里漁港',
+        tideStatus: '大潮・滿潮前 1 小時',
+        lure: '3.5號 金底橘背快沉型',
+        catchResult: '軟絲 1.3 斤 x1',
+        note: '外堤燈塔前流溝邊緣，兩抽一停落地瞬間抱餌，中魚後往深場衝刺力道十足。'
+      },
+      {
+        id: 'log-init-2',
+        date: '2026-12-28',
+        spotName: '台南安平北堤',
+        tideStatus: '中潮・乾潮反漲 1 小時',
+        lure: '28g 銀粉岸拋鐵板',
+        catchResult: '海鰱 65cm x2',
+        note: '側風 4 級，貼中水層快抽急停，水色微濁使用高反光銀色效果很好。'
+      }
+    ];
+
+    // 全域應用程式狀態
+    const state = {
+      spots: [],
+      selectedRegion: '全部',
+      selectedSpotId: 'caoli',
+      date: '2027-01-01',
+      tideType: '大潮',
+      selectedHour: 6,
+      hourlyTideData: [],
+      highTidePeaks: [],
+      lowTideTroughs: [],
+      windLevel: 4,
+      windDir: '側風',
+      waterColor: '清澈',
+      targetSpecies: '軟絲/花枝',
+      logs: []
+    };
+
+    // 初始化資料（讀取 localStorage）
+    function initStorageData() {
+      try {
+        const savedCustomSpots = JSON.parse(localStorage.getItem('tw_lure_custom_spots') || '[]');
+        state.spots = [...DEFAULT_SPOTS, ...savedCustomSpots];
+
+        const savedLogs = localStorage.getItem('tw_lure_fishing_logs');
+        if (savedLogs) {
+          state.logs = JSON.parse(savedLogs);
+        } else {
+          state.logs = [...DEFAULT_LOGS];
+          localStorage.setItem('tw_lure_fishing_logs', JSON.stringify(state.logs));
+        }
+      } catch (e) {
+        console.error('讀取本地儲存失敗:', e);
+        state.spots = [...DEFAULT_SPOTS];
+        state.logs = [...DEFAULT_LOGS];
+      }
+    }
+
+    // 顯示非阻塞式通知訊息 (取代 alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 border-sky-500/60 text-sky-200',
+        success: 'bg-teal-950 border-teal-400/70 text-teal-200',
+        warning: 'bg-amber-950 border-amber-400/70 text-amber-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>●</span><span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // 取得目前選定的釣點物件
+    function getCurrentSpot() {
+      return state.spots.find(s => s.id === state.selectedSpotId) || state.spots[0];
+    }
+
+    // 渲染釣點卡片與地區篩選
+    function renderSpotSection() {
+      const grid = document.getElementById('spotCardsGrid');
+      const detailBox = document.getElementById('selectedSpotDetail');
+      const currentSpot = getCurrentSpot();
+
+      // 更新頁首與紀錄本釣點名稱
+      document.getElementById('headerSpotName').textContent = currentSpot.name;
+      document.getElementById('logSpotInput').value = currentSpot.name;
+
+      // 篩選釣點
+      const filteredSpots = state.spots.filter(spot => {
+        if (state.selectedRegion === '全部') return true;
+        if (state.selectedRegion === '自訂') return spot.isCustom;
+        return spot.region === state.selectedRegion;
+      });
+
+      if (filteredSpots.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-8 text-center rounded-xl bg-slate-900/50 border border-dashed border-slate-700">
+            <p class="text-sm text-slate-400">此篩選分類尚無釣點，點擊右上角「＋ 新增釣點」建立你的私房標點！</p>
+          </div>
+        `;
+      } else {
+        grid.innerHTML = filteredSpots.map(spot => {
+          const isSelected = spot.id === state.selectedSpotId;
+          return `
+            <div data-spotid="${spot.id}" class="spot-card cursor-pointer rounded-xl p-3.5 transition-all relative group ${
+              isSelected
+                ? 'bg-gradient-to-br from-sky-950/90 to-teal-950/70 border-2 border-sky-400 shadow-lg shadow-sky-500/15'
+                : 'bg-slate-900/75 border border-slate-800 hover:border-sky-500/40 hover:bg-slate-800/80'
+            }">
+              <div class="flex items-center justify-between gap-1 mb-1.5">
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 text-sky-300 border border-slate-700">
+                  ${spot.region}${spot.isCustom ? ' ★' : ''}
+                </span>
+                <span class="text-[11px] font-mono text-slate-400">水深 ~${spot.depth}m</span>
+              </div>
+              <h3 class="text-sm font-bold text-white truncate group-hover:text-sky-300 transition">${spot.name}</h3>
+              <p class="text-[11px] text-slate-400 mt-1 truncate">${spot.bottom}</p>
+              <div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                <span class="text-[11px] text-teal-300 truncate">${spot.mainFish}</span>
+                ${spot.isCustom ? `<button data-delspot="${spot.id}" title="刪除自訂釣點" class="del-spot-btn text-slate-500 hover:text-rose-400 px-1 text-xs">✕</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 綁定釣點卡片點擊事件
+      document.querySelectorAll('.spot-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.del-spot-btn')) return;
+          state.selectedSpotId = card.dataset.spotid;
+          refreshAll();
+        });
+      });
+
+      // 綁定刪除自訂釣點事件
+      document.querySelectorAll('.del-spot-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const delId = btn.dataset.delspot;
+          state.spots = state.spots.filter(s => s.id !== delId);
+          const customOnly = state.spots.filter(s => s.isCustom);
+          localStorage.setItem('tw_lure_custom_spots', JSON.stringify(customOnly));
+          if (state.selectedSpotId === delId) {
+            state.selectedSpotId = state.spots[0].id;
+          }
+          showToast('已刪除自訂釣點', 'warning');
+          refreshAll();
+        });
+      });
+
+      // 渲染目前釣點詳細資訊條
+      detailBox.innerHTML = `
+        <div>
+          <span class="text-[11px] text-slate-400 block">釣點地形與平均水深</span>
+          <span class="text-sm font-bold text-white">${currentSpot.bottom} ・ <span class="text-sky-300 font-mono">${currentSpot.depth}m</span></span>
+        </div>
+        <div>
+          <span class="text-[11px] text-slate-400 block">主要鎖定目標魚</span>
+          <span class="text-sm font-bold text-teal-300">${currentSpot.mainFish}</span>
+        </div>
+        <div class="md:col-span-2">
+          <span class="text-[11px] text-slate-400 block">釣場流水與攻略特性</span>
+          <p class="text-xs text-slate-200 leading-relaxed mt-0.5">${currentSpot.feature}</p>
+        </div>
+      `;
+    }
+
+    // 2. 潮汐諧波推算模型 (依據日期、潮型與釣點潮差係數計算 24 小時逐時潮位與流速)
+    function calculateTideModel() {
+      const spot = getCurrentSpot();
+      const dateObj = new Date(state.date + 'T00:00:00');
+      // 根據日期產生穩定的相位偏移 (每日潮汐延後約 48 分鐘 = 0.8 小時)
+      const dayEpoch = Math.floor(dateObj.getTime() / (1000 * 60 * 60 * 24));
+      const dailyPhaseShift = ((dayEpoch % 15) * 0.8) + (spot.tideOffsetHours || 0);
+
+      // 潮型振幅係數 (cm)
+      const amplitudeMap = {
+        '大潮': 135,
+        '中潮': 95,
+        '小潮': 58,
+        '長潮': 42
+      };
+      const baseAmp = (amplitudeMap[state.tideType] || 100) * (spot.tideRangeScale || 1.0);
+
+      const hourly = [];
+      // 半日潮週期約 12.42 小時，加入微小全日潮不等諧波使曲線更貼近台灣真實潮汐
+      for (let h = 0; h < 24; h++) {
+        const t = h - dailyPhaseShift;
+        const semiDiurnal = Math.cos((2 * Math.PI * t) / 12.42);
+        const diurnal = 0.22 * Math.cos((2 * Math.PI * (t - 2)) / 24.84);
+        const height = Math.round(baseAmp * (semiDiurnal + diurnal));
+
+        // 計算下一小時變化率以推算漲退潮與流速
+        const tNext = (h + 0.5) - dailyPhaseShift;
+        const hNext = baseAmp * (Math.cos((2 * Math.PI * tNext) / 12.42) + 0.22 * Math.cos((2 * Math.PI * (tNext - 2)) / 24.84));
+        const delta = hNext - height; // 正值為漲潮，負值為退潮
+        const speedAbs = Math.abs(delta);
+
+        // 判斷流速等級 (Lv.1 ~ Lv.5)
+        let flowLevel = 1;
+        let flowLabel = '緩流 (Lv.1)';
+        if (speedAbs > 32) { flowLevel = 5; flowLabel = '急流 (Lv.5)'; }
+        else if (speedAbs > 23) { flowLevel = 4; flowLabel = '強流 (Lv.4)'; }
+        else if (speedAbs > 14) { flowLevel = 3; flowLabel = '中流 (Lv.3)'; }
+        else if (speedAbs > 6) { flowLevel = 2; flowLabel = '微流 (Lv.2)'; }
+        else { flowLevel = 1; flowLabel = '停流/轉流 (Lv.1)'; }
+
+        // 計算潮水幾分滿
+        const minPossible = -baseAmp * 1.22;
+        const maxPossible = baseAmp * 1.22;
+        const percentFull = Math.max(0, Math.min(10, Math.round(((height - minPossible) / (maxPossible - minPossible)) * 10)));
+        const directionText = Math.abs(delta) < 3.5
+          ? (height > 0 ? '滿潮轉流' : '乾潮轉流')
+          : (delta > 0 ? `漲潮 (${percentFull}分滿)` : `退潮 (${percentFull}分滿)`);
+
+        hourly.push({
+          hour: h,
+          timeStr: `${String(h).padStart(2, '0')}:00`,
+          height,
+          delta,
+          flowLevel,
+          flowLabel,
+          directionText,
+          isHighGolden: false,
+          isLowGolden: false
+        });
+      }
+
+      // 找出當日波峰（滿潮）與波谷（乾潮）
+      const peaks = [];
+      const troughs = [];
+      for (let h = 0; h < 24; h++) {
+        const prev = hourly[(h - 1 + 24) % 24].height;
+        const curr = hourly[h].height;
+        const next = hourly[(h + 1) % 24].height;
+        if (curr >= prev && curr > next && curr > 0) {
+          peaks.push(hourly[h]);
+        }
+        if (curr <= prev && curr < next && curr < 0) {
+          troughs.push(hourly[h]);
+        }
+      }
+
+      // 標記黃金作釣時段：滿潮前後 2 小時、乾潮反漲前後 1.5 小時 (取整點涵蓋範圍)
+      hourly.forEach(item => {
+        peaks.forEach(p => {
+          if (Math.abs(item.hour - p.hour) <= 2) {
+            item.isHighGolden = true;
+          }
+        });
+        troughs.forEach(tr => {
+          if (Math.abs(item.hour - tr.hour) <= 1.5 || (item.hour - tr.hour === 2)) {
+            item.isLowGolden = true;
+          }
+        });
+      });
+
+      state.hourlyTideData = hourly;
+      state.highTidePeaks = peaks;
+      state.lowTideTroughs = troughs;
+
+      renderTideSummary();
+      drawTideCanvas();
+    }
+
+    // 渲染黃金時段摘要與目前選定整點資訊
+    function renderTideSummary() {
+      const highBox = document.getElementById('highTideWindows');
+      const lowBox = document.getElementById('lowTideWindows');
+
+      if (state.highTidePeaks.length === 0) {
+        highBox.innerHTML = `<div class="text-slate-300 text-xs">今日無明顯高潮峰</div>`;
+      } else {
+        highBox.innerHTML = state.highTidePeaks.map(p => {
+          const startH = Math.max(0, p.hour - 2);
+          const endH = Math.min(23, p.hour + 2);
+          return `<div class="flex items-center justify-between">
+            <span>${String(startH).padStart(2, '0')}:00 ~ ${String(endH).padStart(2, '0')}:00</span>
+            <span class="text-xs text-amber-300 font-normal">滿潮 ${p.timeStr} (+${p.height}cm)</span>
+          </div>`;
+        }).join('');
+      }
+
+      if (state.lowTideTroughs.length === 0) {
+        lowBox.innerHTML = `<div class="text-slate-300 text-xs">今日無明顯低潮谷</div>`;
+      } else {
+        lowBox.innerHTML = state.lowTideTroughs.map(tr => {
+          const startH = Math.max(0, tr.hour - 1);
+          const endH = Math.min(23, tr.hour + 2);
+          return `<div class="flex items-center justify-between">
+            <span>${String(startH).padStart(2, '0')}:00 ~ ${String(endH).padStart(2, '0')}:30</span>
+            <span class="text-xs text-teal-300 font-normal">乾潮 ${tr.timeStr} (${tr.height}cm)</span>
+          </div>`;
+        }).join('');
+      }
+
+      updateSelectedHourDisplay();
+    }
+
+    // 更新選定小時的數據顯示與作釣紀錄自動帶入
+    function updateSelectedHourDisplay() {
+      const data = state.hourlyTideData[state.selectedHour];
+      if (!data) return;
+
+      document.getElementById('selectedHourBadge').textContent = data.timeStr;
+      document.getElementById('sliderHourLabel').textContent = data.timeStr;
+      document.getElementById('hourSlider').value = state.selectedHour;
+
+      const sign = data.height >= 0 ? '+' : '';
+      document.getElementById('selectedHourHeight').textContent = `${sign}${data.height} cm`;
+      document.getElementById('selectedHourTrend').textContent = data.directionText;
+      document.getElementById('selectedHourFlow').textContent = data.flowLabel;
+
+      // 同步填入作釣紀錄本的潮水欄位
+      document.getElementById('logTideInput').value = `${state.tideType}・${data.directionText} (${data.timeStr})`;
+    }
+
+    // 繪製 24 小時互動式潮汐 Canvas 曲線圖
+    function drawTideCanvas() {
+      const wrapper = document.getElementById('tideCanvasWrapper');
+      const canvas = document.getElementById('tideChartCanvas');
+      if (!wrapper || !canvas || state.hourlyTideData.length === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+      const padLeft = 44;
+      const padRight = 18;
+      const padTop = 24;
+      const padBottom = 30;
+      const chartW = width - padLeft - padRight;
+      const chartH = height - padTop - padBottom;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // 找出最大最小潮位設定 Y 軸比例
+      const heights = state.hourlyTideData.map(d => d.height);
+      const maxVal = Math.max(160, Math.ceil(Math.max(...heights) / 20) * 20 + 20);
+      const minVal = Math.min(-160, Math.floor(Math.min(...heights) / 20) * 20 - 20);
+      const range = maxVal - minVal;
+
+      const getX = (hour) => padLeft + (hour / 23) * chartW;
+      const getY = (val) => padTop + ((maxVal - val) / range) * chartH;
+
+      // 1. 繪製黃金時段背景色塊
+      state.hourlyTideData.forEach((d, idx) => {
+        const xCenter = getX(idx);
+        const colW = chartW / 23;
+        const xStart = Math.max(padLeft, xCenter - colW / 2);
+        const xEnd = Math.min(padLeft + chartW, xCenter + colW / 2);
+
+        if (d.isHighGolden) {
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+          ctx.fillRect(xStart, padTop, xEnd - xStart, chartH);
+        } else if (d.isLowGolden) {
+          ctx.fillStyle = 'rgba(20, 184, 166, 0.14)';
+          ctx.fillRect(xStart, padTop, xEnd - xStart, chartH);
+        }
+      });
+
+      // 2. 繪製水平格線與平均海平面 (0 cm)
+      const gridSteps = [-150, -100, -50, 0, 50, 100, 150];
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      gridSteps.forEach(val => {
+        if (val < minVal || val > maxVal) return;
+        const y = getY(val);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(padLeft + chartW, y);
+        if (val === 0) {
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.2;
+        } else {
+          ctx.strokeStyle = 'rgba(30, 58, 95, 0.45)';
+          ctx.setLineDash([]);
+          ctx.lineWidth = 1;
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = val === 0 ? '#94A3B8' : '#64748B';
+        ctx.fillText(`${val}`, padLeft - 8, y);
+      });
+
+      // 3. 繪製 X 軸時間刻度
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let h = 0; h < 24; h += 3) {
+        const x = getX(h);
+        ctx.fillStyle = '#64748B';
+        ctx.fillText(`${String(h).padStart(2, '0')}:00`, x, padTop + chartH + 8);
+      }
+
+      // 4. 繪製潮汐曲線下方漸層填充
+      const gradient = ctx.createLinearGradient(0, padTop, 0, padTop + chartH);
+      gradient.addColorStop(0, 'rgba(14, 165, 233, 0.42)');
+      gradient.addColorStop(0.6, 'rgba(20, 184, 166, 0.15)');
+      gradient.addColorStop(1, 'rgba(6, 13, 26, 0.02)');
+
+      ctx.beginPath();
+      state.hourlyTideData.forEach((d, i) => {
+        const x = getX(i);
+        const y = getY(d.height);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.lineTo(getX(23), padTop + chartH);
+      ctx.lineTo(getX(0), padTop + chartH);
+      ctx.closePath();
+      ctx.fillStyle = gradient;
+      ctx.fill();
+
+      // 5. 繪製平滑潮位主曲線
+      ctx.beginPath();
+      state.hourlyTideData.forEach((d, i) => {
+        const x = getX(i);
+        const y = getY(d.height);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 6. 標示波峰(滿潮)與波谷(乾潮)圓點標籤
+      state.highTidePeaks.forEach(p => {
+        const x = getX(p.hour);
+        const y = getY(p.height);
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#F59E0B';
+        ctx.fill();
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`滿 ${p.timeStr}`, x, Math.max(12, y - 14));
+      });
+
+      state.lowTideTroughs.forEach(tr => {
+        const x = getX(tr.hour);
+        const y = getY(tr.height);
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#14B8A6';
+        ctx.fill();
+        ctx.fillStyle = '#5EEAD4';
+        ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`乾 ${tr.timeStr}`, x, Math.min(padTop + chartH - 12, y + 14));
+      });
+
+      // 7. 繪製目前選定時間點的垂直指示線與發光節點
+      const selData = state.hourlyTideData[state.selectedHour];
+      if (selData) {
+        const selX = getX(selData.hour);
+        const selY = getY(selData.height);
+
+        ctx.beginPath();
+        ctx.moveTo(selX, padTop);
+        ctx.lineTo(selX, padTop + chartH);
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 外光暈
+        ctx.beginPath();
+        ctx.arc(selX, selY, 9, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.fill();
+
+        // 內實心點
+        ctx.beginPath();
+        ctx.arc(selX, selY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = '#0284C7';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // 3. 海況與裝備建議計算機核心演算法
+    function updateGearCalculator() {
+      const spot = getCurrentSpot();
+      const currentHourData = state.hourlyTideData[state.selectedHour] || { flowLevel: 3 };
+      const wind = state.windLevel;
+      const windDir = state.windDir;
+      const water = state.waterColor;
+      const species = state.targetSpecies;
+
+      // 更新風級文字描述
+      const windNames = ['', '無風/微風', '輕風', '微風', '和風', '清勁風', '強風', '疾風', '大風', '烈風'];
+      document.getElementById('windLevelText').textContent = `${wind} 級 (${windNames[wind] || ''})`;
+
+      let lureTitle = '';
+      let lureSpec = '';
+      let sinkOrWeight = '';
+      let colorTip = '';
+      let lineSetup = '';
+      let actionTip = '';
+
+      // 根據魚種進行專業配置推演
+      if (species === '軟絲/花枝') {
+        // 決定木蝦號數 (受水深、風速、風向與流速影響)
+        let egiSize = '3.0 ~ 3.5 號';
+        if (spot.depth >= 9 || wind >= 6 || windDir === '逆風') {
+          egiSize = '3.5 ~ 4.0 號 (重型遠投款)';
+        } else if (spot.depth <= 5 && wind <= 3) {
+          egiSize = '2.5 ~ 3.0 號 (輕量飄落款)';
+        }
+
+        // 下沉速度與配重
+        if (currentHourData.flowLevel >= 4 || wind >= 5) {
+          sinkOrWeight = '快沉型 (約 2.5~3.0 秒/米)，建議前導加掛 10g~15g 茄子鉛做 Tip-Run 岸拋深場探底';
+        } else if (spot.bottom.includes('礁')) {
+          sinkOrWeight = '標準下沉 (約 3.2~3.8 秒/米)，防止過快沉底掛礁，保持離底 1 米跳動';
+        } else {
+          sinkOrWeight = '慢沉/標準型 (約 4.0 秒/米)，延長滯空平飄時間誘發抱蝦';
+        }
+
+        // 水色對應木蝦布色
+        if (water === '清澈') {
+          colorTip = '自然擬真系（藍背銀底、茶蝦色、透抽原色），避免過度反光驚嚇軟絲';
+        } else if (water === '微濁') {
+          colorTip = '金底橘背、紅頭白身、夜光腹部款，兼顧輪廓對比與誘魚性';
+        } else {
+          colorTip = '全夜光/紫底粉背/螢光綠等高對比色系，搭配響珠款增強側線感知';
+        }
+
+        lineSetup = wind >= 5
+          ? '母線 PE 0.6~0.8 號（低風阻細線）＋ 碳纖前導 2.5~3 號（約 1.5 尋防磨礁）'
+          : '母線 PE 0.8 號 ＋ 碳纖前導 2.5~3 號（釣點多礁岩可升級至 3.5 號）';
+        actionTip = '拋投後壓低竿先切風切水，兩段式銳利抽竿後保持微張線控落，注意線組瞬間停頓或彈跳魚訊。';
+        lureTitle = '木蝦 (Egi) 尺寸建議';
+        lureSpec = egiSize;
+
+      } else if (species === '海鰱/鱸魚') {
+        let weight = spot.depth >= 8 || wind >= 5 || windDir === '逆風' ? '28g ~ 40g 岸拋鐵板 / 沉水鉛筆' : '14g ~ 24g 米諾 (Minnow) / 顫泳 (VIB)';
+        sinkOrWeight = currentHourData.flowLevel >= 4 ? '選用高比重流線型鐵板或重型 VIB 切穿強流層' : '採用懸浮或慢沉米諾搜尋中上層流溝交界';
+        colorTip = water === '清澈' ? '擬真沙丁魚銀藍、透明背斑紋' : (water === '微濁' ? '銀粉、金黑背高反光塗裝' : '螢光黃、粉紅背、紅頭白等強視覺系');
+        lineSetup = '母線 PE 1.2~1.5 號 ＋ 碳纖前導 5~7 號（海鰱洗鰓與嘴部粗糙需防磨）';
+        actionTip = '鎖定漲退潮形成的流溝泡沫帶，以平拖帶小抽或快收急停製造受傷餌魚逃竄感。';
+        lureTitle = '岸拋路亞推薦';
+        lureSpec = weight;
+
+      } else if (species === '白帶魚') {
+        let weight = wind >= 5 || currentHourData.flowLevel >= 4 ? '21g ~ 35g 夜光汲頭鉤配軟蟲 / 岸拋天亞' : '14g ~ 21g 夜光鐵板 / 軟蟲釣組';
+        sinkOrWeight = '依魚群泳層倒數計時（每 5 秒搜尋一層），黃昏從中層開始，深夜往深場探底';
+        colorTip = water === '混濁' ? '高亮度蓄光白＋紅閃燈誘魚器' : '夜光粉、夜光綠、紫銀斑馬紋（UV紫外線補光效果極佳）';
+        lineSetup = '母線 PE 1.0~1.2 號 ＋ 碳纖前導 5 號 ＋ 必備 10~15cm 防咬鋼絲或 12 號硬碳纖';
+        actionTip = '緩慢平拖帶微幅挑竿（漂浮式操法），感覺咬餌頓點時勿急揚竿，讓竿先微彎吃進后再開槍。';
+        lureTitle = '白帶擬餌配置';
+        lureSpec = weight;
+
+      } else {
+        // 根魚 / 石斑
+        let weight = spot.depth >= 8 || currentHourData.flowLevel >= 4 ? '14g ~ 21g 德州釣組 / 自由釣組 (Free Rig)' : '7g ~ 14g 防纏根魚汲頭鉤';
+        sinkOrWeight = '必須確保鉛重能明確敲擊海底礁岩結構，水流越強鉛重需同步加大以防飄離標點';
+        colorTip = water === '清澈' ? '咖啡蝦色、墨綠帶金蔥、透明紅' : '橘紅、夜光白、螢光粉等底層高辨識度軟蟲';
+        lineSetup = '母線 PE 1.2~1.5 號 ＋ 碳纖前導 5~6 號（遇大石斑或礁岩區建議強化至 7 號）';
+        actionTip = '貼底小幅跳動（Lift & Fall），中魚瞬間務必鎖緊煞車強力揚竿拉離礁洞，避免鑽洞斷線。';
+        lureTitle = '根魚底棲釣組';
+        lureSpec = weight;
+      }
+
+      // 渲染裝備配置卡片
+      const outputBox = document.getElementById('gearRecommendationOutput');
+      outputBox.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3.5 rounded-xl bg-gradient-to-br from-sky-950/70 to-slate-900 border border-sky-500/35">
+            <span class="text-[11px] text-sky-300 font-bold block">${lureTitle}</span>
+            <span class="text-base font-bold text-white mt-1 block">${lureSpec}</span>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${sinkOrWeight}</p>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-gradient-to-br from-teal-950/70 to-slate-900 border border-teal-500/35">
+            <span class="text-[11px] text-teal-300 font-bold block">水色對應色系與線組</span>
+            <span class="text-xs font-bold text-white mt-1 block">${lineSetup}</span>
+            <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">色系推薦：${colorTip}</p>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[11px] font-bold shrink-0 mt-0.5">操竿策略</span>
+          <p class="text-xs text-slate-200 leading-relaxed">${actionTip}</p>
+        </div>
+      `;
+
+      // 渲染安全風險評估
+      const safetyBox = document.getElementById('safetyAlertBox');
+      if (wind >= 7) {
+        safetyBox.className = 'mt-5 p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/60 text-rose-200';
+        safetyBox.innerHTML = `
+          <div class="flex items-center gap-2 font-bold text-xs text-rose-300">
+            <span>⚠️ 高風險海象警告（陣風 ${wind} 級）</span>
+          </div>
+          <p class="text-xs mt-1 leading-relaxed">目前風浪已達危險等級，外堤消波塊極易發生瘋狗浪越堤！強烈建議取消外礁與外堤作釣，或改往港內背風面並全程穿著救生衣與防滑釘鞋。</p>
+        `;
+      } else if (wind >= 5 || currentHourData.flowLevel === 5) {
+        safetyBox.className = 'mt-5 p-3.5 rounded-xl bg-amber-950/50 border border-amber-500/50 text-amber-200';
+        safetyBox.innerHTML = `
+          <div class="flex items-center gap-2 font-bold text-xs text-amber-300">
+            <span>⚡ 注意風浪與強流提醒（陣風 ${wind} 級 / ${currentHourData.flowLabel}）</span>
+          </div>
+          <p class="text-xs mt-1 leading-relaxed">風勢較強且流水湍急，拋投時注意後方與側風線弧避免纏繞；踏上潮濕礁岩或消波塊請務必穿戴救生衣及防滑鞋。</p>
+        `;
+      } else {
+        safetyBox.className = 'mt-5 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/35 text-emerald-200';
+        safetyBox.innerHTML = `
+          <div class="flex items-center gap-2 font-bold text-xs text-emerald-300">
+            <span>✅ 適合岸拋與軟絲作釣海況（陣風 ${wind} 級）</span>
+          </div>
+          <p class="text-xs mt-1 leading-relaxed">風速與水流條件良好，可精準執行控餌與探底。夜間或獨自前往陌生釣點仍請落實穿戴救生衣並結伴同行。</p>
+        `;
+      }
+    }
+
+    // 4. 作釣紀錄本渲染與本地管理
+    function renderFishingLogs() {
+      const listContainer = document.getElementById('fishingLogsList');
+      const countBadge = document.getElementById('logCountBadge');
+      const filterSelect = document.getElementById('logFilterSpot');
+      const searchText = document.getElementById('logSearchInput').value.trim().toLowerCase();
+
+      // 更新篩選下拉選單中的釣點選項
+      const currentFilterVal = filterSelect.value;
+      const uniqueSpotNames = [...new Set(state.logs.map(l => l.spotName))];
+      filterSelect.innerHTML = `<option value="ALL">所有釣點 (${state.logs.length})</option>` +
+        uniqueSpotNames.map(name => `<option value="${name}">${name}</option>`).join('');
+      if ([...filterSelect.options].some(o => o.value === currentFilterVal)) {
+        filterSelect.value = currentFilterVal;
+      }
+
+      const selectedFilterSpot = filterSelect.value;
+
+      // 篩選紀錄
+      const filteredLogs = state.logs.filter(log => {
+        const matchSpot = selectedFilterSpot === 'ALL' || log.spotName === selectedFilterSpot;
+        const matchKeyword = !searchText ||
+          log.spotName.toLowerCase().includes(searchText) ||
+          log.lure.toLowerCase().includes(searchText) ||
+          log.catchResult.toLowerCase().includes(searchText) ||
+          (log.note && log.note.toLowerCase().includes(searchText));
+        return matchSpot && matchKeyword;
+      });
+
+      countBadge.textContent = `${state.logs.length} 筆紀錄`;
+
+      if (filteredLogs.length === 0) {
+        listContainer.innerHTML = `
+          <div class="py-8 text-center rounded-xl bg-slate-900/50 border border-dashed border-slate-800">
+            <p class="text-xs text-slate-400">找不到符合條件的作釣紀錄</p>
+          </div>
+        `;
+        return;
+      }
+
+      listContainer.innerHTML = filteredLogs.map(log => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition group">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-sky-300">${log.spotName}</span>
+              <span class="text-[10px] font-mono text-slate-500">${log.date}</span>
+            </div>
+            <button data-dellog="${log.id}" class="del-log-btn text-slate-500 hover:text-rose-400 text-xs px-1.5 py-0.5 rounded transition" title="刪除此筆紀錄">刪除</button>
+          </div>
+          <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/25 font-medium">${log.catchResult}</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">${log.lure}</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300/90">${log.tideStatus}</span>
+          </div>
+          ${log.note ? `<p class="mt-1.5 text-xs text-slate-400 leading-relaxed">${log.note}</p>` : ''}
+        </div>
+      `).join('');
+
+      // 綁定刪除紀錄事件
+      document.querySelectorAll('.del-log-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.dellog;
+          state.logs = state.logs.filter(item => item.id !== id);
+          localStorage.setItem('tw_lure_fishing_logs', JSON.stringify(state.logs));
+          renderFishingLogs();
+          showToast('已刪除作釣紀錄', 'warning');
+        });
+      });
+    }
+
+    // 總更新函式：聯動釣點、潮汐與裝備計算機
+    function refreshAll() {
+      renderSpotSection();
+      calculateTideModel();
+      updateGearCalculator();
+    }
+
+    // 綁定所有 UI 互動事件
+    function bindEvents() {
+      // 地區篩選按鈕
+      document.querySelectorAll('.region-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedRegion = btn.dataset.region;
+          document.querySelectorAll('.region-btn').forEach(b => {
+            b.className = 'region-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/90 text-slate-300 hover:bg-slate-700 transition';
+          });
+          btn.className = 'region-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition';
+          renderSpotSection();
+        });
+      });
+
+      // 日期變更
+      document.getElementById('tideDateInput').addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.date = e.target.value;
+          calculateTideModel();
+          updateGearCalculator();
+        }
+      });
+
+      // 潮型切換按鈕
+      document.querySelectorAll('.tide-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tideType = btn.dataset.tidetype;
+          document.querySelectorAll('.tide-type-btn').forEach(b => {
+            b.className = 'tide-type-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:text-white transition';
+          });
+          btn.className = 'tide-type-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-500 text-slate-950 transition';
+          calculateTideModel();
+          updateGearCalculator();
+        });
+      });
+
+      // 時間軸滑桿
+      document.getElementById('hourSlider').addEventListener('input', (e) => {
+        state.selectedHour = parseInt(e.target.value, 10);
+        updateSelectedHourDisplay();
+        drawTideCanvas();
+        updateGearCalculator();
+      });
+
+      // Canvas 滑鼠點擊與拖曳互動
+      const canvasWrapper = document.getElementById('tideCanvasWrapper');
+      let isDraggingCanvas = false;
+
+      const handleCanvasPointer = (clientX) => {
+        const rect = canvasWrapper.getBoundingClientRect();
+        const padLeft = 44;
+        const padRight = 18;
+        const chartW = rect.width - padLeft - padRight;
+        const relX = Math.max(0, Math.min(chartW, clientX - rect.left - padLeft));
+        const hour = Math.round((relX / chartW) * 23);
+        if (hour !== state.selectedHour && hour >= 0 && hour <= 23) {
+          state.selectedHour = hour;
+          updateSelectedHourDisplay();
+          drawTideCanvas();
+          updateGearCalculator();
+        }
+      };
+
+      canvasWrapper.addEventListener('mousedown', (e) => {
+        isDraggingCanvas = true;
+        handleCanvasPointer(e.clientX);
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingCanvas) handleCanvasPointer(e.clientX);
+      });
+      window.addEventListener('mouseup', () => {
+        isDraggingCanvas = false;
+      });
+
+      // 觸控支援 (手機滑動潮汐圖表)
+      canvasWrapper.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          handleCanvasPointer(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      canvasWrapper.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          handleCanvasPointer(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      // 視窗縮放重繪 Canvas
+      window.addEventListener('resize', () => {
+        drawTideCanvas();
+      });
+
+      // 海況參數控制：風速
+      document.getElementById('windLevelInput').addEventListener('input', (e) => {
+        state.windLevel = parseInt(e.target.value, 10);
+        updateGearCalculator();
+      });
+
+      // 風向按鈕
+      document.querySelectorAll('.winddir-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.windDir = btn.dataset.winddir;
+          document.querySelectorAll('.winddir-btn').forEach(b => {
+            b.className = 'winddir-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+          });
+          btn.className = 'winddir-btn py-2 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 transition';
+          updateGearCalculator();
+        });
+      });
+
+      // 水色按鈕
+      document.querySelectorAll('.water-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.waterColor = btn.dataset.water;
+          document.querySelectorAll('.water-btn').forEach(b => {
+            b.className = 'water-btn py-2 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+          });
+          btn.className = 'water-btn py-2 rounded-lg text-xs font-bold bg-teal-500 text-slate-950 transition';
+          updateGearCalculator();
+        });
+      });
+
+      // 目標魚種切換
+      document.getElementById('targetSpeciesSelect').addEventListener('change', (e) => {
+        state.targetSpecies = e.target.value;
+        updateGearCalculator();
+      });
+
+      // 新增作釣紀錄表單提交
+      document.getElementById('fishingLogForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newLog = {
+          id: 'log-' + Date.now(),
+          date: state.date,
+          spotName: document.getElementById('logSpotInput').value,
+          tideStatus: document.getElementById('logTideInput').value.trim() || state.tideType,
+          lure: document.getElementById('logLureInput').value.trim(),
+          catchResult: document.getElementById('logCatchInput').value.trim(),
+          note: document.getElementById('logNoteInput').value.trim()
+        };
+
+        state.logs.unshift(newLog);
+        localStorage.setItem('tw_lure_fishing_logs', JSON.stringify(state.logs));
+
+        document.getElementById('logLureInput').value = '';
+        document.getElementById('logCatchInput').value = '';
+        document.getElementById('logNoteInput').value = '';
+
+        renderFishingLogs();
+        showToast('作釣紀錄已儲存至本機！', 'success');
+      });
+
+      // 紀錄搜尋與釣點篩選
+      document.getElementById('logSearchInput').addEventListener('input', renderFishingLogs);
+      document.getElementById('logFilterSpot').addEventListener('change', renderFishingLogs);
+
+      // 新增自訂釣點彈窗開關
+      const modal = document.getElementById('addSpotModal');
+      const openModal = () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      };
+      const closeModal = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('openAddSpotBtn').addEventListener('click', openModal);
+      document.getElementById('closeAddSpotBtn').addEventListener('click', closeModal);
+      document.getElementById('cancelAddSpotBtn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+
+      // 儲存新釣點表單
+      document.getElementById('addSpotForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newSpotName').value.trim();
+        if (!name) return;
+
+        const newSpot = {
+          id: 'custom-' + Date.now(),
+          name,
+          region: document.getElementById('newSpotRegion').value,
+          depth: parseFloat(document.getElementById('newSpotDepth').value) || 6.0,
+          bottom: document.getElementById('newSpotBottom').value,
+          tideOffsetHours: 0,
+          tideRangeScale: 1.0,
+          mainFish: '軟絲、岸拋掠食魚',
+          feature: document.getElementById('newSpotNote').value.trim() || '釣友自訂私房標點，建議觀察流溝交界與結構邊緣作釣。',
+          isCustom: true
+        };
+
+        state.spots.push(newSpot);
+        const customOnly = state.spots.filter(s => s.isCustom);
+        localStorage.setItem('tw_lure_custom_spots', JSON.stringify(customOnly));
+
+        state.selectedSpotId = newSpot.id;
+        document.getElementById('addSpotForm').reset();
+        closeModal();
+        refreshAll();
+        showToast(`已新增並切換至釣點「${name}」`, 'success');
+      });
+    }
+
+    // 視窗載入後啟動應用程式
+    window.addEventListener('DOMContentLoaded', () => {
+      initStorageData();
+      bindEvents();
+      refreshAll();
+      renderFishingLogs();
+    });
+  </script>
+</body>
+</html>
